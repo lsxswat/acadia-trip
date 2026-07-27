@@ -551,12 +551,11 @@
       sidebarContent.innerHTML = '';
       var displayDay = activeDay;
       var isMobileCollapsed = (window.innerWidth <= 768 && document.getElementById('sidebar').classList.contains('mobile-collapsed'));
-      if (isMobileCollapsed && activeDay === null) displayDay = 1;
 
       for (var i = 0; i < tripData.length; i++) {
         var day = tripData[i];
-        var isActive = (displayDay === day.day);
-        if (isMobileCollapsed && !isActive) continue;
+        var isActive = (activeDay === day.day);
+        if (isMobileCollapsed && !isActive && activeDay !== null) continue;
         var card = document.createElement('div');
         card.className = (isActive && !isMobileCollapsed) ? 'day-card active' : 'day-card collapsed';
         card.id = 'day-card-' + day.day;
@@ -585,6 +584,13 @@
 
     function selectDay(dayNum) {
       activeDay = dayNum;
+      // Auto-expand sidebar on mobile when a day is selected
+      if (window.innerWidth <= 768 && sidebar && sidebar.classList.contains('mobile-collapsed')) {
+        sidebar.classList.remove('mobile-collapsed');
+        sidebar.classList.add('mobile-expanded');
+        sidebar.style.height = '60vh';
+        setTimeout(function() { map.invalidateSize(); }, 350);
+      }
       updateSidebar();
       renderRoutes();
       renderPois();
@@ -738,31 +744,48 @@
     document.getElementById('fullscreen-close-btn').addEventListener('click', function() { fsOverlay.style.display = 'none'; fsImg.src = ''; });
     fsOverlay.addEventListener('click', function(e) { if (e.target === fsOverlay) { fsOverlay.style.display = 'none'; fsImg.src = ''; } });
 
-    // ---- MOBILE DRAG HANDLE ----
+    // ---- MOBILE DRAG HANDLE (snap to fold/expand) ----
     var sidebar = document.getElementById('sidebar');
     var dragHandle = document.getElementById('sidebar-drag-handle');
-    if (dragHandle) {
-      dragHandle.addEventListener('mousedown', function(e) { e.preventDefault(); startDrag(e.clientY); });
-      dragHandle.addEventListener('touchstart', function(e) { e.preventDefault(); startDrag(e.touches[0].clientY); });
-      document.addEventListener('mousemove', function(e) { if (isDragging) dragMove(e.clientY); });
-      document.addEventListener('touchmove', function(e) { if (isDragging) dragMove(e.touches[0].clientY); });
-      document.addEventListener('mouseup', endDrag);
-      document.addEventListener('touchend', endDrag);
+    if (dragHandle && sidebar) {
+      var startY = 0, startHeight = 0, isDragging = false;
+      dragHandle.addEventListener('touchstart', function(e) {
+        if (e.touches.length === 1) {
+          startY = e.touches[0].clientY;
+          startHeight = sidebar.getBoundingClientRect().height;
+          isDragging = true;
+          sidebar.classList.add('dragging');
+        }
+      }, { passive: true });
+      window.addEventListener('touchmove', function(e) {
+        if (!isDragging) return;
+        if (e.cancelable) e.preventDefault();
+        var deltaY = startY - e.touches[0].clientY;
+        var newHeight = startHeight + deltaY;
+        var minH = window.innerHeight * 0.32;
+        var maxH = window.innerHeight;
+        if (newHeight < minH) newHeight = minH;
+        if (newHeight > maxH) newHeight = maxH;
+        sidebar.style.height = newHeight + 'px';
+      }, { passive: false });
+      window.addEventListener('touchend', function() {
+        if (!isDragging) return;
+        isDragging = false;
+        sidebar.classList.remove('dragging');
+        var currentHeight = sidebar.getBoundingClientRect().height;
+        if (currentHeight > window.innerHeight * 0.55) {
+          sidebar.style.height = '100vh';
+          sidebar.classList.remove('mobile-collapsed');
+          sidebar.classList.add('mobile-expanded');
+        } else {
+          sidebar.style.height = '32vh';
+          sidebar.classList.add('mobile-collapsed');
+          sidebar.classList.remove('mobile-expanded');
+        }
+        updateSidebar();
+        setTimeout(function() { map.invalidateSize(); }, 320);
+      }, { passive: true });
     }
-    var isDragging = false;
-    var startY = 0;
-    var startHeight = 0;
-    function startDrag(y) { isDragging = true; startY = y; startHeight = sidebar.offsetHeight; sidebar.classList.add('dragging'); }
-    function dragMove(y) {
-      var delta = startY - y;
-      var newHeight = startHeight + delta;
-      newHeight = Math.min(Math.max(newHeight, window.innerHeight * 0.12), window.innerHeight * 0.95);
-      sidebar.style.height = newHeight + 'px';
-      if (newHeight > window.innerHeight * 0.5) sidebar.classList.add('mobile-expanded');
-      else sidebar.classList.add('mobile-collapsed');
-      map.invalidateSize();
-    }
-    function endDrag() { if (isDragging) { isDragging = false; sidebar.classList.remove('dragging'); map.invalidateSize(); } }
 
     // ---- INIT RENDER ----
     updateSidebar();
