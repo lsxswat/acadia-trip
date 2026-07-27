@@ -551,10 +551,12 @@
       sidebarContent.innerHTML = '';
       var displayDay = activeDay;
       var isMobileCollapsed = (window.innerWidth <= 768 && document.getElementById('sidebar').classList.contains('mobile-collapsed'));
+      if (isMobileCollapsed && activeDay === null) displayDay = 1;
 
       for (var i = 0; i < tripData.length; i++) {
         var day = tripData[i];
-        var isActive = (activeDay === day.day);
+        var isActive = (displayDay === day.day);
+        if (isMobileCollapsed && !isActive) continue;
         var card = document.createElement('div');
         card.className = (isActive && !isMobileCollapsed) ? 'day-card active' : 'day-card collapsed';
         card.id = 'day-card-' + day.day;
