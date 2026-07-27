@@ -318,28 +318,33 @@
     };
 
     // ---- VERIFIED WIKIMEDIA IMAGES ----
+    // All images use Special:FilePath redirects (browser auto-follows to correct URL)
     var verifiedImages = {
-      "Bangor Airport (BGR)": ["https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Bangor_International_Airport_terminal.jpg/500px-Bangor_International_Airport_terminal.jpg"],
-      "Hulls Cove Visitor Center": ["https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/Acadia_National_Park_sign.jpg/500px-Acadia_National_Park_sign.jpg"],
-      "Sand Beach": ["https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/2017-07-27_08_18_38_View_south_from_an_overlook_along_the_Park_Loop_Road_between_Sand_Beach_and_Thunder_Hole_within_Acadia_National_Park_in_Bar_Harbor%2C_Hancock_County%2C_Maine.jpg/500px-2017-07-27_08_18_38_View_south_from_an_overlook_along_the_Park_Loop_Road_between_Sand_Beach_and_Thunder_Hole_within_Acadia_National_Park_in_Bar_Harbor%2C_Hancock_County%2C_Maine.jpg"],
-      "Thunder Hole": ["https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Acadia_National_Park_-_Thunder_Hole.jpg/500px-Acadia_National_Park_-_Thunder_Hole.jpg"],
-      "Otter Cliff": ["https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Otter_Cliff_Overlook.jpg/500px-Otter_Cliff_Overlook.jpg"],
-      "Jordan Pond House": ["https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Acadia_National_Park%2C_Jordan_Pond_and_the_Bubbles.jpg/500px-Acadia_National_Park%2C_Jordan_Pond_and_the_Bubbles.jpg", "https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Jordan_Pond%2C_Acadia_National_Park_IMG_2168.JPG/500px-Jordan_Pond%2C_Acadia_National_Park_IMG_2168.JPG"],
-      "Bar Harbor Grand Hotel": ["https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Bar_Harbor_Harbor.jpg/500px-Bar_Harbor_Harbor.jpg"],
-      "Cadillac Mountain": ["https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Cadillac_Mountain_from_Champlain_Mountain_-_panoramio.jpg/500px-Cadillac_Mountain_from_Champlain_Mountain_-_panoramio.jpg", "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/View_of_Bar_Harbor_from_Cadillac_Mountain.jpg/500px-View_of_Bar_Harbor_from_Cadillac_Mountain.jpg"],
-      "Beehive Trail": ["https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Beehive_Trail_in_Acadia_National_Park.jpg/500px-Beehive_Trail_in_Acadia_National_Park.jpg"],
-      "Bubble Rock": ["https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Bubble_Rock_%28South_Bubble%29.jpg/500px-Bubble_Rock_%28South_Bubble%29.jpg"],
-      "Carriage Roads": ["https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Amphitheater_Bridge_on_Carriage_Road_in_Acadia_National_Park.jpg/500px-Amphitheater_Bridge_on_Carriage_Road_in_Acadia_National_Park.jpg"],
-      "Bass Harbor Head Lighthouse": ["https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Bass_Harbor_Head_Light_Station_Acadia_Maine_USA_DSC_0656.jpg/500px-Bass_Harbor_Head_Light_Station_Acadia_Maine_USA_DSC_0656.jpg", "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Bass_harbor_head_light_20041002_123635_1.1504x1000.jpg/500px-Bass_harbor_head_light_20041002_123635_1.1504x1000.jpg"],
-      "Echo Lake Beach": ["https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Acadia_National_Park_02.JPG/500px-Acadia_National_Park_02.JPG"],
-      "Schoodic Point": ["https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Schoodic_Point%2C_Acadia_National_Park_-_51650987629.jpg/500px-Schoodic_Point%2C_Acadia_National_Park_-_51650987629.jpg"],
-      "Bar Harbor Downtown": ["https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Bar_Harbor_Maine_USA_Main_Street.jpg/500px-Bar_Harbor_Maine_USA_Main_Street.jpg"],
-      "Sieur de Monts Spring": ["https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Sieur_de_Monts_Spring.jpg/500px-Sieur_de_Monts_Spring.jpg"],
-      "Thuya Garden": ["https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Thuya_Garden.jpg/500px-Thuya_Garden.jpg"],
-      "Wonderland Trail": ["https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Wonderland_Trail_in_Acadia_National_Park.jpg/500px-Wonderland_Trail_in_Acadia_National_Park.jpg"]
+      "Bangor Airport (BGR)": ["https://commons.wikimedia.org/wiki/Special:FilePath/Bangor_International_Airport_terminal.jpg?width=500"],
+      "Hulls Cove Visitor Center": ["https://commons.wikimedia.org/wiki/Special:FilePath/Acadia_National_Park_02.JPG?width=500"],
+      "Sand Beach": ["https://commons.wikimedia.org/wiki/Special:FilePath/Sand_Beach_-_Acadia_National_Park_-_Maine.jpg?width=500"],
+      "Thunder Hole": ["https://commons.wikimedia.org/wiki/Special:FilePath/Thunder_Hole_Acadia_National_Park.jpg?width=500"],
+      "Otter Cliff": ["https://commons.wikimedia.org/wiki/Special:FilePath/Otter_Cliff_in_Acadia_National_Park.jpg?width=500"],
+      "Jordan Pond House": ["https://commons.wikimedia.org/wiki/Special:FilePath/Acadia_National_Park,_Jordan_Pond_and_the_Bubbles.jpg?width=500","https://commons.wikimedia.org/wiki/Special:FilePath/Acadia_National_Park_02.JPG?width=500"],
+      "Bar Harbor Grand Hotel": ["https://commons.wikimedia.org/wiki/Special:FilePath/Bar_Harbor_Maine_Harbor.jpg?width=500"],
+      "Cadillac Mountain": ["https://commons.wikimedia.org/wiki/Special:FilePath/Cadillac_Mountain_Sunrise,_Acadia_National_Park_-_51650832934.jpg?width=500","https://commons.wikimedia.org/wiki/Special:FilePath/Cadillac_Mountain_from_Champlain_Mountain_-_panoramio.jpg?width=500"],
+      "Beehive Trail": ["https://commons.wikimedia.org/wiki/Special:FilePath/Iron_Rungs_support.jpg?width=500"],
+      "Bubble Rock": ["https://commons.wikimedia.org/wiki/Special:FilePath/Acadia_National_Park_02.JPG?width=500"],
+      "Carriage Roads": ["https://commons.wikimedia.org/wiki/Special:FilePath/Carriage_Road_Bridge_in_Acadia.jpg?width=500"],
+      "Bass Harbor Head Lighthouse": ["https://commons.wikimedia.org/wiki/Special:FilePath/Bass_harbor_head_light_20041002_123635_1.1504x1000.jpg?width=500"],
+      "Echo Lake Beach": ["https://commons.wikimedia.org/wiki/Special:FilePath/Acadia_National_Park_02.JPG?width=500"],
+      "Schoodic Point": ["https://commons.wikimedia.org/wiki/Special:FilePath/Schoodic_Point,_Acadia_National_Park_-_51650987629.jpg?width=500"],
+      "Bar Harbor Downtown": ["https://commons.wikimedia.org/wiki/Special:FilePath/Bar_Harbor_Maine_Harbor.jpg?width=500"],
+      "Sieur de Monts Spring": ["https://commons.wikimedia.org/wiki/Special:FilePath/Acadia_National_Park_02.JPG?width=500"],
+      "Bar Island Land Bridge": ["https://commons.wikimedia.org/wiki/Special:FilePath/Bar_Harbor_Maine_Harbor.jpg?width=500"],
+      "Gorham Mountain": ["https://commons.wikimedia.org/wiki/Special:FilePath/Cadillac_Mountain_Sunrise,_Acadia_National_Park_-_51650832934.jpg?width=500"],
+      "Precipice Trail": ["https://commons.wikimedia.org/wiki/Special:FilePath/Acadia_National_Park_02.JPG?width=500"],
+      "Thuya Garden": ["https://commons.wikimedia.org/wiki/Special:FilePath/Acadia_National_Park_02.JPG?width=500"],
+      "Wonderland Trail": ["https://commons.wikimedia.org/wiki/Special:FilePath/Schoodic_Point,_Acadia_National_Park_-_51650987629.jpg?width=500"],
+      "Ship Harbor Trail": ["https://commons.wikimedia.org/wiki/Special:FilePath/Schoodic_Point,_Acadia_National_Park_-_51650987629.jpg?width=500"]
     };
 
-    var fallbackImage = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Acadia_National_Park%2C_Jordan_Pond_and_the_Bubbles.jpg/500px-Acadia_National_Park%2C_Jordan_Pond_and_the_Bubbles.jpg";
+    var fallbackImage = "https://commons.wikimedia.org/wiki/Special:FilePath/Acadia_National_Park_02.JPG?width=500";
 
     // ---- SUNLIGHT DATA ----
     var sunlightData = {
@@ -547,12 +552,10 @@
       sidebarContent.innerHTML = '';
       var displayDay = activeDay;
       var isMobileCollapsed = (window.innerWidth <= 768 && document.getElementById('sidebar').classList.contains('mobile-collapsed'));
-      if (isMobileCollapsed && activeDay === null) displayDay = 1;
 
       for (var i = 0; i < tripData.length; i++) {
         var day = tripData[i];
-        var isActive = (displayDay === day.day);
-        if (isMobileCollapsed && !isActive) continue;
+        var isActive = (activeDay === day.day);
         var card = document.createElement('div');
         card.className = (isActive && !isMobileCollapsed) ? 'day-card active' : 'day-card collapsed';
         card.id = 'day-card-' + day.day;
