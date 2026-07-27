@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Acadia Trip Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body, html { width: 100%; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", PingFang SC, Microsoft YaHei, Noto Sans SC, Helvetica Neue, Arial, sans-serif; overflow: hidden; background-color: #f1f5f9; }
+    #app { position: relative; display: flex; width: 100%; height: 100%; }
+    #sidebar { width: 380px; height: 100%; background-color: #f0f2f5; box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05); z-index: 1000; display: flex; flex-direction: column; flex-shrink: 0; }
+    .sidebar-header { padding: 24px; border-bottom: 1px solid #e2e8f0; }
+    .sidebar-header h1 { font-size: 26px; font-weight: 700; color: #0f172a; margin-bottom: 4px; cursor: pointer; transition: opacity 0.2s ease; }
+    .sidebar-header h1:hover { opacity: 0.7; }
+    .sidebar-header p { font-size: 13px; color: #64748b; }
+    .sidebar-content { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+    .day-card { background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .day-card:hover { border-color: #cbd5e1; background-color: #f8fafc; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); }
+    .day-card.active { border-color: #0f172a; background-color: #ffffff; border-width: 2px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
+    .day-card.collapsed { font-size: 13px; padding: 8px 14px; background-color: #f8fafc; border: 1px solid transparent; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; box-shadow: none; }
+    .day-card.collapsed:hover { background-color: #e2e8f0; border-color: #cbd5e1; }
+    .day-card.collapsed .day-header { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: #64748b; text-transform: uppercase; margin-bottom: 0; }
+    .day-card.collapsed .day-title { font-size: 13px; font-weight: 600; color: #0f172a; margin-bottom: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .day-card.collapsed .collapsed-pois { font-size: 11px; color: #64748b; line-height: 1.3; margin-top: 4px; padding-top: 4px; border-top: 1px dashed #e2e8f0; }
+    .day-card.collapsed .collapsed-poi-name { font-size: 11px; color: #64748b; line-height: 1.3; }
+    .day-card.collapsed .driving-info, .day-card.collapsed .stay-info, .day-card.collapsed .weather-info { display: none !important; }
+    .day-header { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: #64748b; margin-bottom: 4px; text-transform: uppercase; }
+    .day-title { font-size: 18px; font-weight: 700; color: #0f172a; margin-bottom: 8px; }
+    .day-pois { list-style-type: none; margin-bottom: 8px; }
+    .sidebar-poi-item { cursor: pointer; transition: all 0.2s ease; padding: 6px 8px; border-radius: 6px; display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 4px; line-height: 1; }
+    .sidebar-poi-item:hover { background-color: #e2e8f0; }
+    .poi-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; vertical-align: middle; line-height: 1; margin: 0; }
+    .poi-name-text { flex: 1; font-size: 13px; font-weight: 500; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; line-height: 1; vertical-align: middle; display: inline-flex; align-items: center; }
+    .poi-arrow { font-size: 10px; color: #94a3b8; opacity: 0; transition: opacity 0.2s ease, transform 0.2s ease; margin-left: 4px; line-height: 1; vertical-align: middle; display: inline-flex; align-items: center; }
+    .sidebar-poi-item:hover .poi-arrow { opacity: 1; transform: translateX(2px); }
+    .optional-poi-item { opacity: 0.7; padding: 3px 8px; font-size: 11px !important; }
+    .optional-poi-item .poi-name-text { font-size: 11px !important; color: #94a3b8; font-style: italic; }
+    .optional-poi-item .poi-dot { width: 5px; height: 5px; }
+    .optional-label { font-size: 9px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; padding: 0 8px; margin-top: 4px; }
+    .driving-info { font-size: 12px; color: #64748b; display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e2e8f0; }
+    .stay-info { font-size: 12px; color: #0f172a; font-weight: 500; display: flex; align-items: center; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #e2e8f0; }
+    .weather-info { font-size: 11px; color: #475569; margin-top: 4px; }
+    #map { flex: 1; height: 100%; background-color: #f1f5f9; }
+    .leaflet-tile { filter: grayscale(1) brightness(0.96) contrast(1.05); }
+    .satellite-active .leaflet-tile { filter: none; }
+    .map-annotation-label { font-size: 14px; font-weight: 600; color: #0f172a; white-space: nowrap; background: none !important; border: none !important; box-shadow: none !important; }
+    .map-toggle-control { background: #ffffff; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); padding: 4px; display: flex; align-items: center; gap: 4px; pointer-events: auto; }
+    .map-toggle-btn { border: none; padding: 6px 12px; font-size: 12px; font-weight: 600; border-radius: 6px; cursor: pointer; background: transparent; color: #64748b; transition: all 0.15s ease; }
+    .map-toggle-btn.active { background-color: #0f172a; color: #ffffff; }
+    .map-toggle-divider { width: 1px; height: 16px; background-color: #e2e8f0; margin: 0 4px; }
+    .city-cluster-marker { display: block; width: 0 !important; height: 0 !important; }
+    .city-cluster-inner { background-color: #ffffff; color: #0f172a; border: 2px solid #0f172a; border-radius: 12px; padding: 6px 14px; display: inline-block; font-size: 16px; font-weight: 700; text-align: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); transition: background-color 0.2s ease, color 0.2s ease; white-space: nowrap; position: absolute; transform: translate(-50%, -50%); }
+    .city-cluster-inner:hover { background-color: #0f172a; color: #ffffff; }
+    .map-legend { background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); padding: 10px 12px; font-size: 11px; color: #334155; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+    .legend-item { display: flex; align-items: center; gap: 8px; }
+    .legend-item i { width: 14px; text-align: center; }
+    .detail-modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(0, 0, 0, 0.15); z-index: 2000; display: none; opacity: 0; transition: opacity 0.25s ease-out; pointer-events: none; }
+    .detail-modal-overlay.open { opacity: 1; }
+    .detail-panel { position: fixed; right: 20px; top: 20px; width: 420px; max-width: calc(100% - 32px); max-height: calc(100vh - 40px); background-color: #ffffff; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25); border-radius: 12px; display: flex; flex-direction: column; overflow-y: auto; z-index: 2001; transform: scale(0.95); transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); pointer-events: auto; }
+    .detail-modal-overlay.open .detail-panel { transform: scale(1); }
+    .detail-close-btn { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border-radius: 50%; background-color: rgba(255, 255, 255, 0.9); border: 1px solid #e2e8f0; font-size: 20px; color: #475569; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10; box-shadow: 0 2px 6px rgba(0,0,0,0.1); transition: all 0.2s ease; }
+    .detail-close-btn:hover { background-color: #ffffff; color: #0f172a; transform: scale(1.05); }
+    .detail-carousel { position: relative; width: 100%; height: 250px; background-color: #e2e8f0; overflow: hidden; flex-shrink: 0; }
+    .detail-carousel img { width: 100%; height: 100%; object-fit: cover; display: none; cursor: pointer; transition: transform 0.3s ease; }
+    .detail-carousel img:hover { transform: scale(1.02); }
+    .detail-carousel img.active { display: block; }
+    .detail-carousel .carousel-nav { position: absolute; top: 50%; transform: translateY(-50%); background-color: rgba(255, 255, 255, 0.8); border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #0f172a; z-index: 10; box-shadow: 0 2px 5px rgba(0,0,0,0.2); transition: all 0.15s ease; }
+    .detail-carousel .carousel-nav:hover { background-color: #ffffff; transform: translateY(-50%) scale(1.05); }
+    .detail-carousel .carousel-prev { left: 12px; }
+    .detail-carousel .carousel-next { right: 12px; }
+    .detail-carousel .carousel-dots { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 10; }
+    .detail-carousel .carousel-dot { width: 8px; height: 8px; border-radius: 50%; background-color: rgba(255, 255, 255, 0.5); border: none; cursor: pointer; transition: all 0.2s ease; }
+    .detail-carousel .carousel-dot.active { background-color: #ffffff; width: 16px; border-radius: 4px; }
+    .detail-body { padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+    .detail-day-indicator { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; }
+    .detail-title-container { display: flex; align-items: center; gap: 18px; }
+    .detail-title-container h2 { font-size: 22px; font-weight: 800; color: #0f172a; margin: 0; }
+    .detail-title-container i { font-size: 20px; }
+    .detail-section { padding: 16px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02); }
+    .detail-section h4 { font-size: 15px; font-weight: 700; margin-bottom: 8px; color: #0f172a; display: flex; align-items: center; gap: 6px; }
+    .description-section { border-left: 4px solid #3B82F6; background-color: #ffffff; border-top: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; border-bottom: 1px solid #f1f5f9; }
+    .description-section p { font-size: 16px; line-height: 1.7; color: #334155; }
+    .tips-section { border-left: 4px solid #F59E0B; background-color: #FFFBEB; border-top: 1px solid #FEF3C7; border-right: 1px solid #FEF3C7; border-bottom: 1px solid #FEF3C7; }
+    .tips-section p { font-size: 15px; line-height: 1.7; color: #78350F; }
+    .wildlife-section { border: 2px solid #16A34A; background-color: #F0FDF4; }
+    .wildlife-section p { font-size: 15px; line-height: 1.7; color: #166534; }
+    .detail-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .detail-gmaps-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px 18px; background-color: #0f172a; color: #ffffff !important; text-decoration: none; font-size: 14px; font-weight: 600; border-radius: 8px; text-align: center; transition: background-color 0.2s ease, transform 0.1s ease; box-shadow: 0 2px 4px rgba(15, 23, 42, 0.1); }
+    .detail-gmaps-btn:hover { background-color: #1e293b; transform: translateY(-1px); }
+    .fullscreen-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(0, 0, 0, 0.85); z-index: 2500; display: flex; align-items: center; justify-content: center; }
+    .fullscreen-image-container { width: 80vw; height: 80vh; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; cursor: grab; }
+    .fullscreen-image-container:active { cursor: grabbing; }
+    .fullscreen-image-container img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform 0.1s ease; transform-origin: center center; user-select: none; }
+    .fullscreen-close-btn { position: absolute; top: 24px; right: 24px; font-size: 40px; color: #ffffff; background: none; border: none; cursor: pointer; z-index: 2600; opacity: 0.8; transition: opacity 0.2s; }
+    .fullscreen-close-btn:hover { opacity: 1; }
+    .leaflet-tooltip-own { background-color: #0f172a !important; color: #ffffff !important; border: none !important; opacity: 0.9 !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif !important; font-size: 13px !important; padding: 6px 10px !important; border-radius: 6px !important; box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important; }
+    .drag-handle { display: none; }
+    .optional-section { margin-top: 4px; padding: 8px 12px; background-color: #f8fafc; border: 1px dashed #e2e8f0; border-radius: 8px; }
+    .optional-section-title { font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+    @media (max-width: 768px) {
+      #app { flex-direction: column-reverse; height: 100vh; overflow: hidden; }
+      #sidebar { width: 100%; height: 32vh; max-height: 100vh; box-shadow: 0 -4px 16px rgba(0,0,0,0.1); background-color: #f0f2f5; display: flex; flex-direction: column; transition: height 0.3s ease; z-index: 2000; border-top-left-radius: 12px; border-top-right-radius: 12px; overflow: hidden; }
+      #sidebar.dragging { transition: none !important; }
+      .sidebar-header { padding: 12px 16px; flex-shrink: 0; }
+      .sidebar-header h1 { font-size: 18px; }
+      .sidebar-header p { font-size: 11px; margin: 0; }
+      .drag-handle { display: flex; justify-content: center; align-items: center; width: 100%; height: 40px; min-height: 40px; background-color: #f0f2f5; cursor: grab; touch-action: none; user-select: none; flex-shrink: 0; padding: 8px 0; }
+      .drag-handle-bar { width: 36px; height: 5px; background-color: #94a3b8; border-radius: 3px; }
+      #sidebar.mobile-collapsed .sidebar-content { flex-direction: column !important; overflow-y: hidden !important; overflow-x: hidden !important; padding: 12px 16px !important; gap: 0 !important; }
+      #sidebar.mobile-collapsed .day-card { min-width: 100% !important; max-width: 100% !important; width: 100% !important; height: auto !important; padding: 8px 14px !important; background-color: #f8fafc !important; border: 1px solid transparent !important; border-radius: 8px !important; box-shadow: none !important; }
+      #sidebar.mobile-collapsed .day-card.active { display: block !important; }
+      #sidebar.mobile-expanded .sidebar-content { flex-direction: column !important; overflow-y: auto !important; overflow-x: hidden !important; padding: 16px 20px !important; gap: 16px !important; }
+      #sidebar.mobile-expanded .day-card { min-width: 100% !important; max-width: 100% !important; width: 100% !important; height: auto !important; }
+      #map { flex: 1; width: 100%; height: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="sidebar" class="mobile-collapsed">
+      <div id="sidebar-drag-handle" class="drag-handle">
+        <div class="drag-handle-bar"></div>
+      </div>
+      <div class="sidebar-header">
+        <h1 id="sidebar-title">Acadia Trip</h1>
+        <p>3-Day National Park · Jul 27–29, 2026</p>
+      </div>
+      <div class="sidebar-content" id="sidebar-content"></div>
+    </div>
+    <div id="map"></div>
+    <div id="detail-overlay" class="detail-modal-overlay">
+      <div id="detail-panel" class="detail-panel">
+        <button class="detail-close-btn" id="detail-close-btn">&times;</button>
+        <div id="detail-content"></div>
+      </div>
+    </div>
+  </div>
+  <div id="fullscreen-overlay" class="fullscreen-overlay" style="display: none;">
+    <button class="fullscreen-close-btn" id="fullscreen-close-btn">&times;</button>
+    <div class="fullscreen-image-container">
+      <img id="fullscreen-img" src="" alt="Fullscreen Image">
+    </div>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // ============================================================
+    // ACADIA NATIONAL PARK — 3-DAY ITINERARY
+    // ============================================================
+    var tripData = [
+      {
+        day: 1, dateStr: "DAY 1 · MON JUL 27", title: "Arrival & Park Loop Road",
+        drivingInfo: "BGR Airport → Bar Harbor (~1h 15min)", stay: "🏨 Stay: Bar Harbor Grand Hotel",
+        pois: [
+          { name: "Bangor Airport (BGR)", coord: [44.8074, -68.8281], type: "airport", icon: "fa-plane-departure", color: "#c62828" },
+          { name: "Hulls Cove Visitor Center", coord: [44.4090, -68.2600], type: "info", icon: "fa-circle-info", color: "#0288d1" },
+          { name: "Sand Beach", coord: [44.3291, -68.1842], type: "beach", icon: "fa-umbrella-beach", color: "#0891b2" },
+          { name: "Thunder Hole", coord: [44.3210, -68.1890], type: "hiking", icon: "fa-water", color: "#0288d1" },
+          { name: "Otter Cliff", coord: [44.3120, -68.1910], type: "hiking", icon: "fa-mountain", color: "#2e7d32" },
+          { name: "Jordan Pond House", coord: [44.3280, -68.2550], type: "dining", icon: "fa-utensils", color: "#e65100" },
+          { name: "Bar Harbor Grand Hotel", coord: [44.3876, -68.2039], type: "hotel", icon: "fa-hotel", color: "#1565c0" }
+        ],
+        optionalPOIs: [
+          { name: "Sieur de Monts Spring", coord: [44.3620, -68.2070], type: "hiking", icon: "fa-leaf", color: "#558b2f" },
+          { name: "Bar Island Land Bridge", coord: [44.3950, -68.2050], type: "beach", icon: "fa-water", color: "#0891b2" }
+        ],
+        routeCoords: [[44.8074,-68.8281],[44.4090,-68.2600],[44.3291,-68.1842],[44.3210,-68.1890],[44.3120,-68.1910],[44.3280,-68.2550],[44.3876,-68.2039]]
+      },
+      {
+        day: 2, dateStr: "DAY 2 · TUE JUL 28", title: "Cadillac Mountain & Coastal Hikes",
+        drivingInfo: "Bar Harbor → Cadillac Mtn → Bass Harbor (~45min loop)", stay: "🏨 Same: Bar Harbor Grand Hotel",
+        pois: [
+          { name: "Cadillac Mountain", coord: [44.3513, -68.2265], type: "hiking", icon: "fa-mountain", color: "#2e7d32" },
+          { name: "Beehive Trail", coord: [44.3450, -68.1880], type: "hiking", icon: "fa-mountain-sun", color: "#e65100" },
+          { name: "Bubble Rock", coord: [44.3450, -68.2420], type: "hiking", icon: "fa-mountain", color: "#2e7d32" },
+          { name: "Carriage Roads", coord: [44.3700, -68.2200], type: "hiking", icon: "fa-person-biking", color: "#7b1fa2" },
+          { name: "Bass Harbor Head Lighthouse", coord: [44.2216, -68.3370], type: "hiking", icon: "fa-lightbulb", color: "#f59e0b" },
+          { name: "Echo Lake Beach", coord: [44.3180, -68.3340], type: "beach", icon: "fa-umbrella-beach", color: "#0891b2" }
+        ],
+        optionalPOIs: [
+          { name: "Gorham Mountain", coord: [44.3350, -68.2210], type: "hiking", icon: "fa-mountain", color: "#2e7d32" },
+          { name: "Precipice Trail", coord: [44.3510, -68.2010], type: "hiking", icon: "fa-mountain-sun", color: "#c62828" },
+          { name: "Thuya Garden", coord: [44.3750, -68.2590], type: "park", icon: "fa-tree-city", color: "#558b2f" }
+        ],
+        routeCoords: [[44.3876,-68.2039],[44.3513,-68.2265],[44.3450,-68.1880],[44.3450,-68.2420],[44.3700,-68.2200],[44.2216,-68.3370],[44.3180,-68.3340],[44.3876,-68.2039]]
+      },
+      {
+        day: 3, dateStr: "DAY 3 · WED JUL 29", title: "Schoodic Peninsula & Departure",
+        drivingInfo: "Bar Harbor → Schoodic (~1h) → BGR Airport (~1h 30min)", stay: "🏨 Depart: Fly Home (No Stay)",
+        pois: [
+          { name: "Schoodic Point", coord: [44.3320, -68.0590], type: "hiking", icon: "fa-water", color: "#0288d1" },
+          { name: "Bar Harbor Downtown", coord: [44.3870, -68.2040], type: "dining", icon: "fa-store", color: "#e65100" },
+          { name: "Bangor Airport (BGR)", coord: [44.8074, -68.8281], type: "airport", icon: "fa-plane-departure", color: "#c62828" }
+        ],
+        optionalPOIs: [
+          { name: "Wonderland Trail", coord: [44.2350, -68.3300], type: "hiking", icon: "fa-mountain", color: "#2e7d32" },
+          { name: "Ship Harbor Trail", coord: [44.2320, -68.3250], type: "hiking", icon: "fa-water", color: "#0288d1" }
+        ],
+        routeCoords: [[44.3876,-68.2039],[44.3320,-68.0590],[44.3870,-68.2040],[44.8074,-68.8281]]
+      }
+    ];
+
+    // ---- EXPANDED DESCRIPTIONS, TIPS, AND WILDLIFE ----
+    var expandedDetails = {
+      "Bangor Airport (BGR)": {
+        desc: "Bangor International Airport (BGR) 是缅因州第二繁忙的商业机场，也是通往 Acadia 国家公园最近的主要航空门户。机场距离 Bar Harbor 仅约一小时车程。BGR 最初是二战期间重要的军事航空基地（Dow Air Force Base），如今以极其优越的降雪清理效率而闻名——即使在最恶劣的冬季风暴中也能保持跑道畅通，是全球航空公司进行寒冷气候试飞的热门目的地。机场设有缅因州主题纪念品商店，售卖当地枫糖浆、蓝莓果酱和龙虾相关特产。",
+        tips: "机场租车柜台位于到达大厅内，Hertz、Avis、Enterprise 等主流租车公司均在机场设点。建议提前在线预订，夏季旺季车辆紧张。到达后向南沿 I-95 转 US-1A 即可直达 Bar Harbor。沿途经过 Ellsworth 小镇时建议在 Reny's（缅因传奇折扣百货店）停留补给。Acadia 夏季蚊虫较多，可在 Ellsworth 的 Walmart 购买驱蚊喷雾（Bug Spray）。"
+      },
+      "Hulls Cove Visitor Center": {
+        desc: "Hulls Cove 游客中心是 Acadia 国家公园的主要访客入口，位于 Bar Harbor 以北的 Hulls Cove 社区。中心拥有宽敞的展览大厅，展示 Acadia 的自然历史、地质（花岗岩地貌与冰川遗迹）、野生动物和 Wabanaki 原住民文化。这里设有多媒体互动展览、纪念品商店、书店和卫生间，是国家公园"无纸化"服务的前沿——几乎所有地图和步道指南都可通过 NPS App 免费下载。",
+        tips: "门票：$35/辆车（7日有效期），也可购买 America the Beautiful 年卡（$80，覆盖全美所有国家公园）。强烈建议在此购买详细地形图（Topographic Map，约 $15），手机信号在公园深处很弱。免费借用登山杖（季节性）。Park Loop Road 入口就在游客中心旁，最佳游览路线是顺时针行驶。"
+      },
+      "Sand Beach": {
+        desc: "Sand Beach 是 Acadia 国家公园最著名、最上镜的海滩之一，坐落于群山环绕的小海湾之中。不同于缅因州常见的岩石海岸线，这片 290 码长的月牙形海滩由细沙铺成——这些沙粒实际上是被冰川碾磨后的贝壳、岩石和海洋生物骨骼碎片。即使在盛夏，海水温度也极少超过 55°F（约 13°C），因为退潮时冰冷的大西洋深层海水会涌上来。海滩背靠高大的 Newport Cove 悬崖，周围环绕着茂密的云杉和松树林。",
+        tips: "Park Loop Road 沿途有大型停车场（夏季上午 9 点后车位紧张）。沙滩设有季节性救生员（6月中旬-8月），有简易更衣室和冷水淋浴。⚠️ 海水极冷！大多数人只能戏水而非游泳，建议穿水鞋（礁石/贝壳锋利）。💡 最佳时间：清晨人少且光线好，适合拍摄晨光洒在海面上的柔美景色。"
+      },
+      "Thunder Hole": {
+        desc: "Thunder Hole（雷声洞）是 Acadia 最具戏剧性的天然奇观之一——一个由冰川和海浪数万年共同雕琢而成的狭窄花岗岩裂缝。当涨潮时，大西洋的巨浪涌入这个狭窄的石槽，空气和水被剧烈压缩后从裂缝顶端猛烈喷出，发出如雷贯耳的轰鸣声，水花可喷射至 40 英尺（12 米）高！声音效果在涨潮前约 2 小时最为震撼。裂缝的独特形状使得空气在水涌入时像活塞一样被强力挤压，产生类似雷鸣的低频共鸣。",
+        tips: "Park Loop Road 路边直接有观景台和楼梯通往 Thunder Hole。⚠️ 绝对不要越过栏杆进入花岗岩表面！即使在看似平静的时候，突如其来的巨浪（Sneaker Wave）也足以把人卷入冰冷的大西洋。💡 最佳观赏时间：涨潮前 1-2 小时（查阅当日潮汐表），此时产生的雷鸣声最响、水花最高。退潮时则相对安静。"
+      },
+      "Otter Cliff": {
+        desc: "Otter Cliff 是 Acadia 东海岸最壮观的花岗岩海崖，垂直耸立超过 110 英尺（约 34 米），是美国东海岸最高的海崖之一。崖壁由粉红色 Cadillac 花岗岩构成，形成于约 4.2 亿年前，被冰川反复席卷和海水侵蚀打磨成整洁的垂直面。崖顶可以俯瞰辽阔的大西洋全景，远处是星罗棋布的 Porcupine 群岛。这里是公园最受欢迎的日出观景点之一，也是攀岩爱好者的圣地。",
+        tips: "Otter Cliff 停车场直接临崖（Park Loop Road 旁）。⚠️ 崖边没有任何护栏，风大的时候请与悬崖边缘保持绝对距离。这里也是绝佳的攀岩点（需自备装备或参加向导，难度 5.7-5.13）。💡 摄影提示：早晨光线从大西洋方向射来，会为粉红色花岗岩抹上温暖的金色光辉。秋季日出时海洋上空的雾气尤为梦幻。"
+      },
+      "Jordan Pond House": {
+        desc: "Jordan Pond House（乔丹池塘别墅餐厅）是 Acadia 国家公园内唯一的全服务餐厅，也是美国国家公园系统中最古老、最具传奇色彩的餐饮设施之一。餐厅坐落于清澈如镜的 Jordan Pond 湖畔，正对着被称为 The Bubbles（气泡山）的两座圆顶山峰。餐厅自 1890 年代起就以茶点和 Popovers（泡泡芙面包）闻名——这种空心的松软面包搭配草莓酱和黄油是 Acadia 的必尝美食！",
+        tips: "Popovers 是必点招牌，配草莓酱和黄油（约 $10）。夏季午晚餐时段排队极长（1-2 小时），建议错峰：上午 11 点前或下午 3 点后。可以预约户外草坪座位（不接受预订，先到先得），正对湖景和 Bubbles 山。💡 Jordan Pond 环湖步道（3.3 英里，平地，约 1.5 小时）非常适合餐后消食。"
+      },
+      "Bar Harbor Grand Hotel": {
+        desc: "Bar Harbor 是 Mount Desert Island 最繁华的度假小镇，也是 Acadia 国家公园的主要门户和住宿基地。小镇建于 1796 年，在 19 世纪末成为美国东部顶级富豪的避暑胜地（洛克菲勒、摩根、范德比尔特等家族均在此建有夏季别墅）。如今的 Bar Harbor 主街（Main Street）充满了新英格兰海滨小镇的独特魅力——画廊、海鲜餐厅、冰淇淋店、户外装备店和精品酒店鳞次栉比，步行即可抵达 Frenchman Bay 海边。",
+        tips: "小镇步行即可达，几乎所有餐厅和商店都在 Main Street 沿线。海鲜必尝：Maine Lobster Roll（缅因龙虾卷）和 Blueberry Pie（蓝莓派）。💡 免费 Island Explorer 巴士系统可覆盖公园大部分热门景点（7 条路线），夏季无需开车也能畅游 Acadia。停车：镇上路边停车位紧张，建议使用公共停车场。"
+      },
+      "Cadillac Mountain": {
+        desc: "Cadillac Mountain（卡迪拉克山）海拔 1,530 英尺（466 米），是 Acadia 国家公园的最高峰，也是美国整个大西洋海岸线（从缅因到墨西哥）25 英里范围内最高的山峰。从 10 月到次年 3 月，山顶是全美大陆第一个看到日出的地点！即使在夏季，Cadillac Mountain 的日出也是最壮丽的自然盛宴——从山顶 360° 俯瞰 Frenchman Bay、Porcupine 群岛和远处辽阔的大西洋，太阳从海平面上徐徐升起，天空与海面一同燃烧。山顶由古老的粉红色花岗岩构成，被冰川磨平得像镜面一样。",
+        tips: "⚠️ 5月末-10月中：登顶必须提前在 recreation.gov 预订日出时段通行证（Day Use Reservation，$6），通常提前数周售罄！日出时间约 5:00 AM（7月底），建议提前 30-45 分钟抵达。山顶有铺装的 Summit Loop Trail（0.3 英里，轮椅友好），风极大且极冷（即使夏季也建议穿羽绒服+防风外套）。如果不想自驾登顶，可以徒步走 Cadillac North Ridge Trail（往返 4.4 英里，中等难度，约 3-4 小时）或 South Ridge Trail。"
+      },
+      "Beehive Trail": {
+        desc: "Beehive Trail（蜂巢步道）是 Acadia 国家公园最令人心跳加速的短程登山路线，也是东海岸最著名的"铁梯步道"之一。步道往返仅 1.4 英里，但爬升极其剧烈——在短短 0.5 英里的距离内垂直拉升 520 英尺，沿途安装了大量金属铁梯、铁扶手和凿在花岗岩壁上的脚踏槽，供登山者攀爬近乎垂直的岩壁。登顶后可俯瞰 Sand Beach、Newport Cove 和远处一望无际的大西洋，景色令人窒息。",
+        tips: "⚠️ 不适合恐高者或儿童！部分路段是垂直攀爬，需要手脚并用。建议穿抓地力强的登山鞋（不要穿凉鞋/拖鞋）。💡 如果想绕过攀岩挑战，可走旁边的 Bowl Trail 轻松登顶。往返约 1-2 小时。建议上午 8 点前出发避开正午暴晒和人群。下山请走 Bowl Trail（安全步道），从背面绕行回到停车场。"
+      },
+      "Bubble Rock": {
+        desc: "Bubble Rock（气泡岩）是 Acadia 最著名的冰川漂砾（Glacial Erratic）——一块卡车大小的花岗岩巨石，被冰川从数英里之外搬运到今天的位置，悬停在 South Bubble 山的悬崖边缘，仿佛随时都会滚落。这块巨石与脚下的基岩属于完全不同的地质时代，是 12,000 年前大陆冰川消退时遗留下来的经典地质教科书案例。登上 South Bubble 山顶还可 360 度俯瞰 Jordan Pond 和 The Bubbles 全景。",
+        tips: "South Bubble Trail 从 Jordan Pond 停车场出发，往返约 1 英里，中等难度（陡峭石阶，约 40 分钟登顶）。💡 网红拍照姿势：假装用手"推"住 Bubble Rock 不让它滚下去（注意安全，旁边就是悬崖！）。可以结合 Jordan Pond 环湖步道（3.3 英里）一起完成，总行程约 3-4 小时。"
+      },
+      "Carriage Roads": {
+        desc: "Carriage Roads（马车道）是 John D. Rockefeller Jr. 在 1913-1940 年间亲自设计和资助建设的 45 英里碎石景观道路网络，禁止机动车通行，是漫步、骑行和骑马的天堂。这些蜿蜒在群山、湖泊和森林之间的道路由独特的花岗岩石块砌成，沿途矗立着 17 座造价不菲的纯手工石拱桥（Stone Bridges），每座桥的设计都独一无二。秋季枫叶变色时，石桥与金红枫叶的倒影构成新英格兰最经典的明信片画面。",
+        tips: "Island Explorer 免费巴士可抵达多处 Carriage Road 入口。Bar Harbor 镇上有大量自行车租赁店（约 $25-35/天，电动自行车约 $50-60/天）。💡 推荐路线：Eagle Lake Loop（6 英里，平地，约 1.5 小时），途经多座经典石桥，适合初学者。冬季 carriage roads 变成越野滑雪道。注意：下坡路段请减速，与徒步者和骑马者共享道路。"
+      },
+      "Bass Harbor Head Lighthouse": {
+        desc: "Bass Harbor Head Lighthouse（巴斯港灯塔）是 Maine 最上镜、最标志性的灯塔之一，矗立在 Mount Desert Island 最南端的粉红色花岗岩悬崖上，扼守着 Blue Hill Bay 的入口。灯塔建于 1858 年，通体白色配红色屋顶，背景是典型的缅因州岩石海岸线。日落时分，西斜的金色阳光洒在灯塔和花岗岩悬崖上，是 Acadia 最经典的拍摄场景之一。灯塔至今仍由美国海岸警卫队维护并使用中。",
+        tips: "公园免费参观。停车场较小（约 30 辆车），夏季日落时段非常拥挤，建议提前 1 小时到达。💡 经典拍摄点：从停车场左侧的木栈道下到岩石海岸（注意湿滑和涨潮），拍摄灯塔与花岗岩海岸线的正面构图。右侧步道可走到灯塔背后，但看不到正面。⚠️ 不要攀爬灯塔栏杆外的岩石！那些岩石极其湿滑且暗藏裂缝。"
+      },
+      "Echo Lake Beach": {
+        desc: "Echo Lake（回声湖）是 Acadia 国家公园内最受本地人喜爱的淡水沙滩游泳点。与冰冷的大西洋海水不同，Echo Lake 夏季水温在 65-70°F（约 18-21°C），是公园内少数几个真正适合游泳的地方。湖水清澈见底，远处环绕着茂密的森林和低矮的群山。沙滩区域设有救生员（夏季）、野餐桌、烧烤炉和简易洗手间，是炎热午后降温避暑的绝佳去处。",
+        tips: "位于公园"Quiet Side"（安静面），比 Sand Beach 人少很多，适合家庭。设有救生员（6-8月季节性）。💡 自驾提示：Echo Lake Beach 与 Bass Harbor Lighthouse 仅相距 10 分钟车程，可以安排在下午灯塔日落之旅前先来游泳放松。自带零食和饮用水，周边没有商店或餐厅。"
+      },
+      "Schoodic Point": {
+        desc: "Schoodic Point 是 Schoodic Peninsula（舒代克半岛）的最南端——这是 Acadia 国家公园唯一不在 Mount Desert Island 上、而位于大陆上的区域。这里的海岸线由深色玄武岩构成，大西洋的巨浪在涨潮时猛烈撞击岩石海岸，喷射出巨大的白色水花，比 Thunder Hole 更加狂野和震撼。Schoodic Peninsula 远离 Bar Harbor 的拥挤人潮（仅 10% 游客会来这里），提供更加原始、静谧的 Acadia 体验。",
+        tips: "从 Bar Harbor 出发约 1 小时车程（需穿行 scenic byway）。有一条 6 英里的单向 Park Loop Road 环绕半岛，沿途多个观景点。💡 Schoodic Point 的日落景观不输 Bass Harbor，而且人少得多。⚠️ 绝对不要站得太靠近海崖边缘——这里的浪比公园主岛的浪更高更猛，即使晴天也可能有突如其来的巨浪（Rogue Wave）。"
+      },
+      "Bar Harbor Downtown": {
+        desc: "Bar Harbor 的 Main Street 是整个 Mount Desert Island 的文化和商业心脏，也是旅程最后一天购物的理想去处。从手工巧克力店到缅因本地艺术家画廊，从蓝莓风味的一切美食到龙虾主题的纪念品——这里的每条小巷都能带来惊喜。拥有大量翻修于 19 世纪末的经典新英格兰建筑，其中许多曾是富商巨贾的夏季别墅。",
+        tips: "推荐购物：Bar Harbor Tea Company（缅因野生蓝莓茶）、Sherman's Bookstore（百年老书店）、Ben & Bill's Chocolate Emporium（龙虾冰淇淋！）。💡 午餐推荐：Side Street Cafe（正宗缅因龙虾 Mac & Cheese）。Main Street 尽头的 Agamont Park 可以俯瞰 Frenchman Bay，是拍照留念的完美地点。"
+      },
+      "Sieur de Monts Spring": {
+        desc: "Sieur de Monts Spring 是 Acadia 的"诞生地"，这个静谧的泉水湿地旁边矗立着 George B. Dorr（Acadia 之父）纪念碑。这里还有 Wild Gardens of Acadia（野生植物园），按栖息地类型分为 13 个区域，展示了 400 多种阿卡迪亚本土植物——从海岸玫瑰到湿地鸢尾再到高山苔藓。旁边是 Abby Aldrich Rockefeller Garden 的原住民文化路径和 Nature Center。",
+        tips: "免费开放，停车位充足。整个区域平缓易走（轮椅友好），非常适合轻松的晨间散步。💡 Nature Center（自然中心）有精彩的野生动物标本展览和水族馆，适合带孩子了解 Acadia 的生态系统。Wild Gardens 花卉 7 月中旬至 8 月最盛。"
+      },
+      "Bar Island Land Bridge": {
+        desc: "Bar Island Land Bridge 是 Acadia 最独特的潮汐奇观之一——一条半英里长的天然沙石堤坝（Sand Bar），在低潮时完全露出海面，连接 Bar Harbor 小镇与 Bar Island。游客可以步行穿越 Frenchman Bay 的海底，走到 Bar Island 上探索潮池、捡贝壳和拍摄 Bar Harbor 小镇全景。但涨潮后这条通道会被 12 英尺深的海水完全淹没！",
+        tips: "⚠️ 务必查询当日潮汐表！每天只有约 3 小时的"过桥窗口"（低潮前后各 1.5 小时）。涨潮后沙坝被淹没，被困在岛上是非常危险的！Bar Harbor 镇潮汐信息可在网上免费获取。💡 低潮时沙滩上满是潮池（Tide Pools），可看到海星、小螃蟹、海胆和寄居蟹。穿水鞋！沙坝上的贝壳可能扎脚。"
+      },
+      "Gorham Mountain": {
+        desc: "Gorham Mountain Trail 是 Beehive Trail 的最佳替代方案——提供同样壮丽的海崖全景，但无需攀爬铁梯。往返 3.5 英里，海拔爬升约 525 英尺，是中等难度的经典 Acadia 徒步路线。沿途穿过茂密的云杉林和开阔的花岗岩山脊，登顶后可以看到 Sand Beach、Otter Cliff 和广阔的大西洋。步道途径著名的 Cadillac Cliffs——远古海蚀洞遗迹。",
+        tips: "相比 Beehive 温和很多，适合大多数体能水平。往返约 2 小时。💡 可以连走 Gorham Mountain + Bowl Trail + Beehive Summit（不攀岩那面），形成约 4 英里的绝美环线。步道起点在 Sand Beach 停车场南侧。"
+      },
+      "Precipice Trail": {
+        desc: "Precipice Trail（悬崖步道）是 Acadia 最危险、最具技术挑战性的官方步道——比 Beehive 更加惊险，是东海岸最极限的日间徒步路线之一。步道在短短 0.9 英里的距离内垂直爬升超过 1,000 英尺，沿着一面近乎垂直的 Champlain Mountain 悬崖壁攀爬而上，几乎所有路段都需要手扶铁梯、铁扶手和岩壁凿槽。全程暴露在悬崖边缘，没有任何遮蔽物。",
+        tips: "⚠️ 极度危险！仅适合体能极佳、完全不恐高的有经验徒步者。往返约 1.5-2 小时。⚠️ 步道每年 3-8 月中旬因 Peregrine Falcon（游隼）筑巢关闭！出发前务必在 NPS 官网确认步道状态。💡 绝大多数人应该选择 Beehive Trail 作为替代——安全得多但同样刺激。不要带宠物、不要穿凉鞋、不要在雨天或大风天攀爬。"
+      },
+      "Thuya Garden": {
+        desc: "Thuya Garden 是 Mount Desert Island 最精美的英式花园之一，坐落在 Northeast Harbor 的山坡上，俯瞰着美丽的 Northeast Harbor 海湾。花园由 Joseph H. Curtis 于 1912 年建造，中心是一座优雅的英式多年生花卉花坛，周围环绕着日本风格的鸢尾池塘和原石台阶。花园上方的 Asticou Terrace 观景台提供绝佳的海湾和远山全景。",
+        tips: "免费开放（接受捐款），从 6 月到 10 月每天开放。花园停车位有限，夏季建议乘 Island Explorer 巴士直达。💡 旁边就是 Asticou Azalea Garden（杜鹃花园），春季 5-6 月极美。两个花园都免费且相邻，可以一起游览。日落前的光线最适合花卉摄影。"
+      },
+      "Wonderland Trail": {
+        desc: "Wonderland Trail 是 Acadia '安静面'（Quiet Side）最轻松的徒步路线之一，往返仅 1.4 英里，全程平坦，穿过茂密的云杉林和沿海湿地，最终抵达一个布满潮池的岩石海岸。步道曾是 Mussel 采掘小径，如今以丰富的潮间带生物和静谧的海景而受本地人喜爱。退潮时，岩石海岸上的潮池里满是海星、海胆、螃蟹和小鱼。",
+        tips: "往返约 40 分钟，全程平坦（轮椅可部分通行），是家庭和老年人的理想短途路线。💡 搭配相邻的 Ship Harbor Trail（1.3 英里，类似难度），可以轻松完成一个下午的双步道探索。务必在低潮时前往——潮池里的生物只有在退潮时才可见。"
+      },
+      "Ship Harbor Trail": {
+        desc: "Ship Harbor Trail 是一条 1.3 英里的海滨环线，与相邻的 Wonderland Trail 类似但风景略有不同——它沿着一处天然的狭窄港湾穿行，在 18 世纪曾是躲避暴风雨船只的天然庇护所（因此得名 Ship Harbor）。步道穿过浓密的云杉和松树林，最终通向一个布满粉红色花岗岩的海岸，退潮时可以走到海湾深处探索更丰富的潮池生态。",
+        tips: "往返约 40 分钟，全程平坦易走。经常看到 Harbor Seal（斑海豹）在湾口的水面上探头。💡 建议同时走 Wonderland Trail + Ship Harbor Trail（两条步道入口相邻），下午的柔和光线最适合在这两条步道上拍照。同样建议低潮时前往。"
+      }
+    };
+
+    // ---- WILDLIFE DATA ----
+    var wildlifeData = {
+      "Bangor Airport (BGR)": "🦅 白头海雕 — 机场附近缅因内陆河流上空常见。BGR 周边森林是白尾鹿（White-tailed Deer）的主要栖息地，驾车时注意路边野生动物穿行。",
+      "Hulls Cove Visitor Center": "🦝 浣熊与红松鼠 — 游客中心周边森林常见。🦅 游隼（Peregrine Falcon） — 世界上速度最快的动物，每年的悬崖筑巢季在春季，公园会在特定步道设置季节性禁行区保护幼鸟。",
+      "Sand Beach": "🦅 白头海雕与鱼鹰 — 经常在海滩上空盘旋捕食。🐚 潮池生物 — 低潮时在海滩两侧裸露的岩礁上可找到大量海星、海胆、贻贝和寄居蟹。🦆 海鸥和鸬鹚（Cormorant） — 在 New Port Cove 海域潜水捕鱼。🐋 斑海豹（Harbor Seal） — 偶尔能在近海看到它们露出水面观察海滩上的人。",
+      "Thunder Hole": "🐚 潮间带生物 — 岩石上的藤壶（Barnacles）、海藻（Rockweed）和贻贝为各种海鸟提供了丰盛的觅食机会。🦅 游隼 — 在附近的海崖上筑巢，有时能看到它们在 Thunder Hole 上空高速俯冲倾猎。🦆 普通秋沙鸭 — 在海湾近岸潜水觅食。",
+      "Otter Cliff": "🦅 游隼与白头海雕 — 经常在海崖的上升暖气流中盘旋。🐋 斑海豹 — 在崖下的礁石和海水交界处觅食海胆和螃蟹。🕊️ 紫崖燕（Purple Sandpiper） — 在冬季的海崖岩石上觅食（Acadia 是它们重要的冬季栖息地）。",
+      "Jordan Pond House": "🦆 潜鸟（Common Loon） — Jordan Pond 清澈的湖面上最标志性的居民，7-8 月常见潜水捕食淡水鱼。🦅 白头海雕 — 在湖面上空盘旋觅食淡水鱼。🐢 彩龟（Painted Turtle） — 经常趴在倒下的树干上晒太阳。🦉 大角鹗（Barred Owl） — 树林深处偶尔能听到标志性的"cook-for-you"叫声。",
+      "Cadillac Mountain": "🦅 游隼（Peregrine Falcon） — Cadillac Mountain 的悬崖是东海岸最重要的游隼恢复放归地点之一。从 1980 年代濒临灭绝，到如今在公园成功繁育超过 170 只幼鸟，是北美最成功的濒危物种恢复故事之一。它们春季以每小时 200 英里的速度从悬崖俯冲而下。🐿️ 东北花栗鼠（Eastern Chipmunk） — 山顶观景区不怕人，经常在地上寻食。🦅 渡鸦（Common Raven） — 山顶上空常见，随风翱翔。",
+      "Beehive Trail": "🐿️ 东部花栗鼠与红松鼠 — 步道沿线极多，尤其是山顶野餐区。🦅 白头海雕 — 从山顶可以看到它们在海湾上空盘旋。🦋 帝王斑蝶（Monarch Butterfly） — 7-8 月在山顶野花丛中常见。",
+      "Carriage Roads": "🦌 白尾鹿 — 清晨和黄昏在 Eagle Lake 和 Witch Hole Pond 周边最常见。🐻 美洲黑熊 — 公园内约有 500 只黑熊，马车道沿线的湖泊和莓果丛附近偶有出没。🐿️ 红松鼠 — 马车道沿途松树林中到处都能听到它们尖锐的'chatter'叫声。🦊 赤狐 — 清晨经常能在马车道旁的草甸中看到它们捕食田鼠。🐸 林蛙 — Eagle Lake 岸边春天繁殖的声音大合唱是 Acadia 的听觉标签。",
+      "Bass Harbor Head Lighthouse": "🦅 白头海雕 — 经常在灯塔附近的海湾上空盘旋观察鱼群。🐋 斑海豹与海猫（Harbor Porpoise） — 在 Blue Hill Bay 近岸海域觅食，退潮时偶尔能看到。🦆 鸬鹚与海鸥 — 在灯塔下方的岩石上晾晒翅膀。🦞 缅因龙虾 — 湾中水下的花岗岩裂缝间栖息着大量美洲龙虾（Maine Lobster），这是缅因州最主要的经济物种。",
+      "Echo Lake Beach": "🦆 潜鸟 — 经常在远处湖面上安静地漂浮。🐢 龟类 — 晴天时趴在湖面的枯木上晒太阳。🦅 鱼鹰 — 从高空俯冲潜入湖水中捕捉淡水鱼。🐻 黑熊 — 傍晚偶尔在 Echo Lake 周边树林中觅食野莓。",
+      "Bar Harbor Downtown": "🐋 鲸鱼与鼠海豚 — 从 Bar Harbor 的 Shore Path 沿海小路可以看到远处的 Frenchman Bay 中鲸鱼喷出水雾（观鲸船出港时最佳）。🦅 白头海雕 — 在小镇上空盘旋，尤其在渔业码头附近觅食。🦞 龙虾 — Bar Harbor 的渔业码头每天清晨都有龙虾船卸货，岸边的龙虾笼中满是活蹦乱跳的缅因龙虾。",
+      "Schoodic Point": "🐋 鲸鱼 — Schoodic Point 面向开阔的大西洋，夏季经常能看到 Fin Whale、Minke Whale 和 Humpback Whale 从远海喷出水柱。🦅 海鹦（Atlantic Puffin） — 虽然不在 Schoodic Point 直接出现，但附近的 Petit Manan 岛是缅因最大的海鹦繁殖地。🦅 游隼 — Schoodic 的玄武岩海崖是游隼的绝佳筑巢地点。🦭 斑海豹 — 经常趴在近海礁石上，低潮时上岸休息。🐋 白腰鼠海豚 — 这种害羞的小型鲸豚常在 Schoodic Point 的海域悄悄浮出水面呼吸。",
+      "Sieur de Monts Spring": "🐸 青蛙与蝾螈 — Wild Gardens 的湿地是两栖动物的天堂，春季蛙鸣震天响。🦋 蝴蝶与蜻蜓 — Wild Gardens 种植了 400+ 种本土植物，吸引大量传粉昆虫。🐦 莺类（Warblers） — 春季和秋季迁徙季节，最多可观察到 20+ 种莺类在此经过和停歇。",
+      "Bar Island Land Bridge": "🐚 潮池生态 — 海星、海胆、寄居蟹、小螃蟹、螺类和贻贝，在退潮后大面积暴露在沙坝两侧的岩石上。🦀 绿蟹（Green Crab） — 一种入侵物种，现在在潮池中极常见，对本地贝类群落造成显著威胁。🐦 鹬类（Sandpipers） — 在沙坝上觅食小型海洋无脊椎动物。",
+      "Gorham Mountain": "🦅 游隼与秃鹰 — 悬崖上方常见。🐿️ 灰松鼠 — 山顶野餐区偷零食的'惯犯'。🐸 林蛙与美洲蟾蜍 — 步道经过的湿地中常见。",
+      "Precipice Trail": "🦅 游隼 — Precipice Trail 所在 Champlain Mountain 悬崖是 Acadia 最重要的游隼筑巢地，因此步道每年 3 月至 8 月关闭以保护雏鸟！🦋 悬崖特有植物群落 — 崖壁上生长着稀有的高山耐旱苔藓和多肉植物。",
+      "Thuya Garden": "🦋 蝴蝶 — 花园中的英国多年生花坛吸引大量东部虎凤蝶（Eastern Tiger Swallowtail）和君主斑蝶（Monarch）。🐦 蜂鸟（Ruby-throated Hummingbird） — 在花园红色喇叭花丛中悬停采蜜。🐝 蜜蜂 — 花园的蜜源植物是本地蜂类的重要栖息地。",
+      "Wonderland Trail": "🦀 潮池 — 退潮后岩石海岸上满是绿色海胆、紫色海星、寄居蟹、小狗鲨（Dogfish）幼苗和多种螺类。🐦 大蓝鹭（Great Blue Heron） — 在湿地浅水中安静地站着，捕食小鱼和青蛙。🦆 黑鸭（American Black Duck） — 在步道终点的海岸边戏水。",
+      "Ship Harbor Trail": "🦭 斑海豹 — 经常在 Ship Harbor 湾口的岩石上晒太阳，涨潮时在湾内捕食鱼类。🐚 潮池 — 与 Wonderland Trail 类似，拥有丰富的潮间带生物群。🦅 白头海雕 — 在高处云杉树上筑巢，俯冲捕食浅水中的鱼。"
+    };
+
+    // ---- VERIFIED WIKIMEDIA IMAGES ----
+    var verifiedImages = {
+      "Bangor Airport (BGR)": ["https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Bangor_International_Airport_terminal.jpg/500px-Bangor_International_Airport_terminal.jpg"],
+      "Hulls Cove Visitor Center": ["https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/Acadia_National_Park_sign.jpg/500px-Acadia_National_Park_sign.jpg"],
+      "Sand Beach": ["https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/2017-07-27_08_18_38_View_south_from_an_overlook_along_the_Park_Loop_Road_between_Sand_Beach_and_Thunder_Hole_within_Acadia_National_Park_in_Bar_Harbor%2C_Hancock_County%2C_Maine.jpg/500px-2017-07-27_08_18_38_View_south_from_an_overlook_along_the_Park_Loop_Road_between_Sand_Beach_and_Thunder_Hole_within_Acadia_National_Park_in_Bar_Harbor%2C_Hancock_County%2C_Maine.jpg"],
+      "Thunder Hole": ["https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Acadia_National_Park_-_Thunder_Hole.jpg/500px-Acadia_National_Park_-_Thunder_Hole.jpg"],
+      "Otter Cliff": ["https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Otter_Cliff_Overlook.jpg/500px-Otter_Cliff_Overlook.jpg"],
+      "Jordan Pond House": ["https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Acadia_National_Park%2C_Jordan_Pond_and_the_Bubbles.jpg/500px-Acadia_National_Park%2C_Jordan_Pond_and_the_Bubbles.jpg", "https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Jordan_Pond%2C_Acadia_National_Park_IMG_2168.JPG/500px-Jordan_Pond%2C_Acadia_National_Park_IMG_2168.JPG"],
+      "Bar Harbor Grand Hotel": ["https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Bar_Harbor_Harbor.jpg/500px-Bar_Harbor_Harbor.jpg"],
+      "Cadillac Mountain": ["https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Cadillac_Mountain_from_Champlain_Mountain_-_panoramio.jpg/500px-Cadillac_Mountain_from_Champlain_Mountain_-_panoramio.jpg", "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/View_of_Bar_Harbor_from_Cadillac_Mountain.jpg/500px-View_of_Bar_Harbor_from_Cadillac_Mountain.jpg"],
+      "Beehive Trail": ["https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Beehive_Trail_in_Acadia_National_Park.jpg/500px-Beehive_Trail_in_Acadia_National_Park.jpg"],
+      "Bubble Rock": ["https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Bubble_Rock_%28South_Bubble%29.jpg/500px-Bubble_Rock_%28South_Bubble%29.jpg"],
+      "Carriage Roads": ["https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Amphitheater_Bridge_on_Carriage_Road_in_Acadia_National_Park.jpg/500px-Amphitheater_Bridge_on_Carriage_Road_in_Acadia_National_Park.jpg"],
+      "Bass Harbor Head Lighthouse": ["https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Bass_Harbor_Head_Light_Station_Acadia_Maine_USA_DSC_0656.jpg/500px-Bass_Harbor_Head_Light_Station_Acadia_Maine_USA_DSC_0656.jpg", "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Bass_harbor_head_light_20041002_123635_1.1504x1000.jpg/500px-Bass_harbor_head_light_20041002_123635_1.1504x1000.jpg"],
+      "Echo Lake Beach": ["https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Acadia_National_Park_02.JPG/500px-Acadia_National_Park_02.JPG"],
+      "Schoodic Point": ["https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Schoodic_Point%2C_Acadia_National_Park_-_51650987629.jpg/500px-Schoodic_Point%2C_Acadia_National_Park_-_51650987629.jpg"],
+      "Bar Harbor Downtown": ["https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Bar_Harbor_Maine_USA_Main_Street.jpg/500px-Bar_Harbor_Maine_USA_Main_Street.jpg"],
+      "Sieur de Monts Spring": ["https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Sieur_de_Monts_Spring.jpg/500px-Sieur_de_Monts_Spring.jpg"],
+      "Thuya Garden": ["https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Thuya_Garden.jpg/500px-Thuya_Garden.jpg"],
+      "Wonderland Trail": ["https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Wonderland_Trail_in_Acadia_National_Park.jpg/500px-Wonderland_Trail_in_Acadia_National_Park.jpg"]
+    };
+
+    var fallbackImage = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Acadia_National_Park%2C_Jordan_Pond_and_the_Bubbles.jpg/500px-Acadia_National_Park%2C_Jordan_Pond_and_the_Bubbles.jpg";
+
+    // ---- SUNLIGHT DATA ----
+    var sunlightData = {
+      1: { sunrise: "05:14", sunset: "20:09", daylight: "~14h55min" },
+      2: { sunrise: "05:15", sunset: "20:08", daylight: "~14h53min" },
+      3: { sunrise: "05:16", sunset: "20:06", daylight: "~14h50min" }
+    };
+
+    // ---- WEATHER DATA (fallback for late July in Bar Harbor) ----
+    var weatherData = {
+      1: { condition: "☀️", low: "16°C", high: "24°C", wind: "12 km/h" },
+      2: { condition: "⛅", low: "15°C", high: "23°C", wind: "15 km/h" },
+      3: { condition: "☀️", low: "16°C", high: "25°C", wind: "10 km/h" }
+    };
+
+    var weatherEmoji = { 0: "☀️", 1: "☀️", 2: "⛅", 3: "☁️", 45: "🌫️", 48: "🌫️", 51: "🌧️", 53: "🌧️", 55: "🌧️", 61: "🌧️", 63: "🌧️", 65: "🌧️", 80: "🌧️", 81: "🌧️", 82: "🌧️", 95: "⛈️" };
+    var dayCoordsForWeather = { "1": [44.39, -68.20], "2": [44.39, -68.20], "3": [44.39, -68.20] };
+
+    // ---- DYNAMIC WEATHER FETCH (Open-Meteo) ----
+    var locToDays = { "44.39,-68.2": [1, 2, 3] };
+    function fetchLiveWeather() {
+      var url = 'https://api.open-meteo.com/v1/forecast?latitude=44.39&longitude=-68.20&daily=temperature_2m_max,temperature_2m_min,weathercode,wind_speed_10m_max&timezone=America%2FNew_York&start_date=2026-07-27&end_date=2026-07-29';
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4 && xhr.status === 200) {
+          try {
+            var data = JSON.parse(xhr.responseText);
+            if (data.daily) {
+              for (var i = 0; i < data.daily.time.length; i++) {
+                var dayNum = i + 1;
+                if (weatherData[dayNum]) {
+                  weatherData[dayNum] = {
+                    condition: weatherEmoji[data.daily.weathercode[i]] || "☀️",
+                    low: Math.round(data.daily.temperature_2m_min[i]) + "°C",
+                    high: Math.round(data.daily.temperature_2m_max[i]) + "°C",
+                    wind: Math.round(data.daily.wind_speed_10m_max[i]) + " km/h"
+                  };
+                }
+              }
+              updateSidebar();
+            }
+          } catch (e) {}
+        }
+      };
+      xhr.send();
+    }
+    fetchLiveWeather();
+
+    // ---- FULL NAMES ----
+    var fullNames = {
+      "Bangor Airport (BGR)": "Bangor International Airport (BGR)",
+      "Hulls Cove Visitor Center": "Hulls Cove Visitor Center (Acadia NP)",
+      "Sand Beach": "Sand Beach — Newport Cove",
+      "Thunder Hole": "Thunder Hole (Surging Cavern)",
+      "Otter Cliff": "Otter Cliff Overlook",
+      "Jordan Pond House": "Jordan Pond House Restaurant",
+      "Bar Harbor Grand Hotel": "Bar Harbor Grand Hotel / Downtown",
+      "Cadillac Mountain": "Cadillac Mountain (1,530 ft)",
+      "Beehive Trail": "Beehive Trail (Iron Rung Route)",
+      "Bubble Rock": "Bubble Rock (Glacial Erratic)",
+      "Carriage Roads": "Carriage Roads & Stone Bridges",
+      "Bass Harbor Head Lighthouse": "Bass Harbor Head Light (1858)",
+      "Echo Lake Beach": "Echo Lake Beach (Freshwater)",
+      "Schoodic Point": "Schoodic Point (Atlantic Coast)",
+      "Bar Harbor Downtown": "Bar Harbor Main Street & Waterfront",
+      "Sieur de Monts Spring": "Sieur de Monts Spring & Wild Gardens",
+      "Bar Island Land Bridge": "Bar Island Land Bridge (Tidal Sand Bar)",
+      "Gorham Mountain": "Gorham Mountain Trail (Moderate Alt)",
+      "Precipice Trail": "Precipice Trail (⚠️ Extreme Danger)",
+      "Thuya Garden": "Thuya Garden & Asticou Terrace",
+      "Wonderland Trail": "Wonderland Trail (Tide Pools)",
+      "Ship Harbor Trail": "Ship Harbor Trail (Coastal Loop)"
+    };
+
+    // ---- MAP INIT ----
+    var map = L.map('map', { zoomControl: true, minZoom: 4, maxZoom: 16 }).setView([44.38, -68.23], 12);
+    var positronTile = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>' });
+    var satelliteTile = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community' });
+    positronTile.addTo(map);
+
+    // ---- MAP LAYER TOGGLE ----
+    var isSatellite = false;
+    var ToggleControl = L.Control.extend({
+      options: { position: 'topleft' },
+      onAdd: function() {
+        var container = L.DomUtil.create('div', 'map-toggle-control');
+        var defaultBtn = document.createElement('button');
+        defaultBtn.className = 'map-toggle-btn active';
+        defaultBtn.textContent = 'Map';
+        var satelliteBtn = document.createElement('button');
+        satelliteBtn.className = 'map-toggle-btn';
+        satelliteBtn.textContent = 'Satellite';
+        container.appendChild(defaultBtn);
+        container.appendChild(satelliteBtn);
+        L.DomEvent.disableClickPropagation(container);
+        defaultBtn.addEventListener('click', function() {
+          if (isSatellite) { map.removeLayer(satelliteTile); positronTile.addTo(map); isSatellite = false; defaultBtn.classList.add('active'); satelliteBtn.classList.remove('active'); }
+        });
+        satelliteBtn.addEventListener('click', function() {
+          if (!isSatellite) { map.removeLayer(positronTile); satelliteTile.addTo(map); isSatellite = true; satelliteBtn.classList.add('active'); defaultBtn.classList.remove('active'); }
+        });
+        return container;
+      }
+    });
+    map.addControl(new ToggleControl());
+
+    // ---- LAYER GROUPS ----
+    var activeRouteGroup = L.layerGroup().addTo(map);
+    var staticRouteGroup = L.layerGroup().addTo(map);
+    var markerGroup = L.layerGroup().addTo(map);
+    var leaderLineGroup = L.layerGroup().addTo(map);
+    var textLabelGroup = L.layerGroup().addTo(map);
+
+    // ---- PROCESS POIs ----
+    var uniquePois = [];
+    var seenNames = {};
+    for (var d = 0; d < tripData.length; d++) {
+      var day = tripData[d];
+      // Main POIs
+      for (var p = 0; p < day.pois.length; p++) {
+        var poi = day.pois[p];
+        if (expandedDetails[poi.name]) { poi.desc = expandedDetails[poi.name].desc; poi.tips = expandedDetails[poi.name].tips; }
+        else { poi.desc = "No detailed description available."; poi.tips = "No tips available."; }
+        poi.day = day.day;
+        poi.dayDateStr = day.dateStr;
+        poi.optional = false;
+        if (!seenNames[poi.name]) {
+          seenNames[poi.name] = true;
+          if (verifiedImages[poi.name] && verifiedImages[poi.name].length > 0) { poi.images = verifiedImages[poi.name]; }
+          else { poi.images = [fallbackImage]; }
+          uniquePois.push(poi);
+        }
+      }
+      // Optional POIs
+      if (day.optionalPOIs) {
+        for (var op = 0; op < day.optionalPOIs.length; op++) {
+          var opoi = day.optionalPOIs[op];
+          if (expandedDetails[opoi.name]) { opoi.desc = expandedDetails[opoi.name].desc; opoi.tips = expandedDetails[opoi.name].tips; }
+          else { opoi.desc = "No detailed description available."; opoi.tips = "No tips available."; }
+          opoi.day = day.day;
+          opoi.dayDateStr = day.dateStr;
+          opoi.optional = true;
+          if (!seenNames[opoi.name]) {
+            seenNames[opoi.name] = true;
+            if (verifiedImages[opoi.name] && verifiedImages[opoi.name].length > 0) { opoi.images = verifiedImages[opoi.name]; }
+            else { opoi.images = [fallbackImage]; }
+            uniquePois.push(opoi);
+          }
+        }
+      }
+    }
+
+    for (var i = 0; i < uniquePois.length; i++) {
+      var poiA = uniquePois[i];
+      poiA.randY = (Math.random() - 0.5);
+      poiA.randX = (Math.random() - 0.5);
+      poiA.offsetCoord = [poiA.coord[0] + poiA.randY * 0.004, poiA.coord[1] + poiA.randX * 0.006];
+      poiA.labelAngle = (i % 2 === 0) ? ((i % 4 === 0) ? -0.1 * Math.PI : 0.1 * Math.PI) : ((i % 4 === 1) ? 1.1 * Math.PI : 0.9 * Math.PI);
+    }
+
+    function getSanitizedId(name) { return 'poi-' + name.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase(); }
+
+    // ---- SIDEBAR RENDERING ----
+    var sidebarContent = document.getElementById('sidebar-content');
+    var activeDay = null;
+
+    function getDayCardHtml(day, isActive) {
+      if (!isActive) {
+        var html = '<div class="day-header">' + day.dateStr + '</div><div class="day-title">' + day.title + '</div>';
+        if (day.pois && day.pois.length > 0) {
+          html += '<div class="collapsed-pois">';
+          for (var j = 0; j < day.pois.length; j++) { html += '<div class="collapsed-poi-name">' + day.pois[j].name + '</div>'; }
+          html += '</div>';
+        }
+        if (day.stay) html += '<div class="stay-info">' + day.stay + '</div>';
+        return html;
+      }
+      var html = '<div class="day-header">' + day.dateStr + '</div><div class="day-title">' + day.title + '</div><ul class="day-pois">';
+      for (var j = 0; j < day.pois.length; j++) {
+        var poi = day.pois[j];
+        var dn = fullNames[poi.name] || poi.name;
+        html += '<li class="sidebar-poi-item" data-poi-name="' + poi.name.replace(/"/g, '&quot;') + '"><span class="poi-dot" style="background-color:' + poi.color + ';"></span><span class="poi-name-text">' + dn + '</span><i class="fa-solid fa-chevron-right poi-arrow"></i></li>';
+      }
+      html += '</ul>';
+      if (day.optionalPOIs && day.optionalPOIs.length > 0) {
+        html += '<div class="optional-section"><div class="optional-section-title">🎒 Optional / Extra</div><ul class="day-pois" style="margin-bottom:0;">';
+        for (var k = 0; k < day.optionalPOIs.length; k++) {
+          var opoi = day.optionalPOIs[k];
+          var odn = fullNames[opoi.name] || opoi.name;
+          html += '<li class="sidebar-poi-item optional-poi-item" data-poi-name="' + opoi.name.replace(/"/g, '&quot;') + '"><span class="poi-dot" style="background-color:' + opoi.color + ';"></span><span class="poi-name-text">' + odn + '</span><i class="fa-solid fa-chevron-right poi-arrow"></i></li>';
+        }
+        html += '</ul></div>';
+      }
+      if (day.drivingInfo) html += '<div class="driving-info"><i class="fa-solid fa-route"></i> ' + day.drivingInfo + '</div>';
+      if (day.stay) html += '<div class="stay-info">' + day.stay + '</div>';
+      var wd = weatherData[day.day];
+      if (wd) {
+        html += '<div class="weather-info">' + wd.condition + ' <span style="color:#1d4ed8;font-weight:600;font-size:14px;">' + wd.low + '</span> <span style="color:#64748b;">~</span> <span style="color:#b91c1c;font-weight:600;font-size:14px;">' + wd.high + '</span>  |  💨 <span style="opacity:0.45;font-size:11px;">' + wd.wind + '</span></div>';
+      }
+      return html;
+    }
+
+    function updateSidebar() {
+      sidebarContent.innerHTML = '';
+      var displayDay = activeDay;
+      var isMobileCollapsed = (window.innerWidth <= 768 && document.getElementById('sidebar').classList.contains('mobile-collapsed'));
+      if (isMobileCollapsed && activeDay === null) displayDay = 1;
+
+      for (var i = 0; i < tripData.length; i++) {
+        var day = tripData[i];
+        var isActive = (displayDay === day.day);
+        if (isMobileCollapsed && !isActive) continue;
+        var card = document.createElement('div');
+        card.className = (isActive && !isMobileCollapsed) ? 'day-card active' : 'day-card collapsed';
+        card.id = 'day-card-' + day.day;
+        card.setAttribute('data-day', day.day);
+        card.innerHTML = getDayCardHtml(day, isActive && !isMobileCollapsed);
+        sidebarContent.appendChild(card);
+        (function(d) { card.addEventListener('click', function(e) { if (!e.target.closest('.sidebar-poi-item')) selectDay(d.day); }); })(day);
+      }
+
+      var items = document.querySelectorAll('.sidebar-poi-item');
+      for (var i2 = 0; i2 < items.length; i2++) {
+        (function(item) { item.addEventListener('click', function(e) {
+          e.stopPropagation();
+          var poiName = item.getAttribute('data-poi-name');
+          for (var j = 0; j < uniquePois.length; j++) {
+            if (uniquePois[j].name === poiName) {
+              selectDay(uniquePois[j].day);
+              map.flyTo(uniquePois[j].coord, 13, { duration: 1.0 });
+              openPoiDetails(uniquePois[j]);
+              break;
+            }
+          }
+        }); })(items[i2]);
+      }
+    }
+
+    function selectDay(dayNum) {
+      activeDay = dayNum;
+      updateSidebar();
+      renderRoutes();
+      renderPois();
+      renderAnnotations();
+      for (var i = 0; i < tripData.length; i++) {
+        if (tripData[i].day === dayNum) {
+          var bounds = L.latLngBounds(tripData[i].routeCoords);
+          map.fitBounds(bounds, { padding: [50, 50], maxZoom: 13 });
+          break;
+        }
+      }
+    }
+
+    // ---- ROUTES ----
+    function renderRoutes() {
+      activeRouteGroup.clearLayers();
+      staticRouteGroup.clearLayers();
+      for (var d = 0; d < tripData.length; d++) {
+        var day = tripData[d];
+        if (day.routeCoords && day.routeCoords.length > 1) {
+          var color = day.day === activeDay ? '#0f172a' : '#cbd5e1';
+          var weight = day.day === activeDay ? 4 : 2;
+          var polyline = L.polyline(day.routeCoords, { color: color, weight: weight, opacity: 0.8, smoothFactor: 2 });
+          if (day.day === activeDay) activeRouteGroup.addLayer(polyline);
+          else staticRouteGroup.addLayer(polyline);
+        }
+      }
+    }
+
+    // ---- POI MARKERS ----
+    var poisMarkers = {};
+    function renderPois() {
+      markerGroup.clearLayers();
+      var currentZoom = map.getZoom();
+      for (var i = 0; i < uniquePois.length; i++) {
+        var poi = uniquePois[i];
+        var coord = poi.optional ? poi.coord : poi.coord;
+        var size = poi.optional ? 16 : 22;
+        var opacity = poi.optional ? 0.6 : 1;
+        var iconHtml = '<i class="fa-solid ' + poi.icon + '" style="color:' + poi.color + ';font-size:' + size + 'px;transform:translate(-50%,-50%);opacity:' + opacity + ';"></i>';
+        var markerIcon = L.divIcon({ html: iconHtml, className: 'custom-poi-marker', iconSize: [24, 24], iconAnchor: [12, 12] });
+        var marker = L.marker(coord, { icon: markerIcon });
+        markerGroup.addLayer(marker);
+        poisMarkers[poi.name] = marker;
+        (function(p, co) { marker.on('click', function(e) { L.DomEvent.stopPropagation(e); selectDay(p.day); map.flyTo(co, 13, { duration: 1.0 }); openPoiDetails(p); }); })(poi, coord);
+      }
+    }
+
+    function renderAnnotations() {
+      leaderLineGroup.clearLayers();
+      textLabelGroup.clearLayers();
+      var currentZoom = map.getZoom();
+      var scale = Math.pow(2, (12 - currentZoom));
+      for (var i = 0; i < uniquePois.length; i++) {
+        var poi = uniquePois[i];
+        if (poi.optional && currentZoom < 13) continue; // Hide optional labels at low zoom
+        var coord = poi.coord;
+        var angleRad = poi.labelAngle;
+        var xo = Math.cos(angleRad) * 0.012 * scale;
+        var yo = Math.sin(angleRad) * 0.006 * scale;
+        var textCoord = [coord[0] + yo, coord[1] + xo];
+        var displayName = poi.name.split(' (')[0];
+        var fontSize = poi.optional ? '11px' : '13px';
+        var fontColor = poi.optional ? '#94a3b8' : '#0f172a';
+        var labelHtml = '<div style="color:' + fontColor + ';font-weight:600;font-size:' + fontSize + ';display:flex;align-items:center;gap:18px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,Noto Sans SC,Helvetica Neue,Arial,sans-serif;text-shadow:1px 1px 1px rgba(255,255,255,0.8);text-align:left;padding-left:18px;"><span style="white-space:nowrap;">' + (poi.optional ? '· ' : '') + displayName + '</span></div>';
+        var tli = L.divIcon({ html: labelHtml, className: 'map-annotation-label', iconSize: [140, 20], iconAnchor: [0, 10] });
+        var tlm = L.marker(textCoord, { icon: tli, interactive: true });
+        textLabelGroup.addLayer(tlm);
+        (function(p, co) { tlm.on('click', function(e) { L.DomEvent.stopPropagation(e); selectDay(p.day); map.flyTo(co, 13, { duration: 1.0 }); openPoiDetails(p); }); })(poi, coord);
+      }
+    }
+
+    // ---- DETAIL PANEL ----
+    window.openPoiDetails = function(poi) {
+      var sid = getSanitizedId(poi.name);
+      var dn = fullNames[poi.name] || poi.name;
+      var detailContent = document.getElementById('detail-content');
+      var html = '';
+      if (poi.images && poi.images.length > 0) {
+        html += '<div class="detail-carousel">';
+        for (var i = 0; i < poi.images.length; i++) {
+          html += '<img src="' + poi.images[i] + '" class="' + (i === 0 ? 'active' : '') + '" data-idx="' + i + '" data-src="' + poi.images[i] + '" alt="' + dn + '">';
+        }
+        if (poi.images.length > 1) {
+          html += '<button class="carousel-nav carousel-prev" id="carousel-prev"><i class="fa-solid fa-chevron-left"></i></button>';
+          html += '<button class="carousel-nav carousel-next" id="carousel-next"><i class="fa-solid fa-chevron-right"></i></button>';
+          html += '<div class="carousel-dots">';
+          for (var j = 0; j < poi.images.length; j++) {
+            html += '<button class="carousel-dot' + (j === 0 ? ' active' : '') + '" data-idx="' + j + '"></button>';
+          }
+          html += '</div>';
+        }
+        html += '</div>';
+      }
+      html += '<div class="detail-body">';
+      html += '<div class="detail-day-indicator">' + (poi.optional ? '🎒 OPTIONAL · ' : '') + poi.dayDateStr + '</div>';
+      html += '<div class="detail-title-container"><' + (poi.optional ? 'h3' : 'h2') + '>' + dn + '</' + (poi.optional ? 'h3' : 'h2') + '></div>';
+      html += '<div class="detail-section description-section"><h4>📖 Description</h4><p>' + (poi.desc || '') + '</p></div>';
+      html += '<div class="detail-section tips-section"><h4>💡 Tips</h4><p>' + (poi.tips || '') + '</p></div>';
+      var wl = wildlifeData[poi.name];
+      if (wl) html += '<div class="detail-section wildlife-section"><h4>🦅 Wildlife</h4><p>' + wl + '</p></div>';
+      var gmapsUrl = 'https://www.google.com/maps/dir/?api=1&destination=' + poi.coord[0] + ',' + poi.coord[1];
+      html += '<div class="detail-actions"><a href="' + gmapsUrl + '" target="_blank" class="detail-gmaps-btn"><i class="fa-solid fa-map-location-dot"></i> Open in Google Maps</a></div>';
+      html += '</div>';
+      detailContent.innerHTML = html;
+      var overlay = document.getElementById('detail-overlay');
+      overlay.classList.add('open');
+      overlay.style.display = 'block';
+      overlay.style.pointerEvents = 'auto';
+
+      // Carousel events
+      if (poi.images && poi.images.length > 1) {
+        var carouselImgs = overlay.querySelectorAll('.detail-carousel img');
+        var dots = overlay.querySelectorAll('.carousel-dot');
+        var currentIdx = 0;
+        function showSlide(idx) {
+          for (var k = 0; k < carouselImgs.length; k++) { carouselImgs[k].classList.remove('active'); dots[k] && dots[k].classList.remove('active'); }
+          carouselImgs[idx].classList.add('active'); if (dots[idx]) dots[idx].classList.add('active');
+          currentIdx = idx;
+        }
+        var prevBtn = overlay.querySelector('#carousel-prev');
+        var nextBtn = overlay.querySelector('#carousel-next');
+        if (prevBtn) prevBtn.addEventListener('click', function(e) { e.stopPropagation(); showSlide((currentIdx - 1 + carouselImgs.length) % carouselImgs.length); });
+        if (nextBtn) nextBtn.addEventListener('click', function(e) { e.stopPropagation(); showSlide((currentIdx + 1) % carouselImgs.length); });
+        for (var d2 = 0; d2 < dots.length; d2++) {
+          (function(idx) { dots[idx].addEventListener('click', function(e) { e.stopPropagation(); showSlide(idx); }); })(d2);
+        }
+        for (var ci = 0; ci < carouselImgs.length; ci++) {
+          (function(idx) { carouselImgs[idx].addEventListener('click', function(e) { e.stopPropagation(); openFullscreen(carouselImgs[idx].src); }); })(ci);
+        }
+      } else {
+        var singleImg = overlay.querySelector('.detail-carousel img');
+        if (singleImg) singleImg.addEventListener('click', function(e) { e.stopPropagation(); openFullscreen(singleImg.src); });
+      }
+    };
+
+    // ---- CLOSE DETAIL ----
+    document.getElementById('detail-close-btn').addEventListener('click', function() {
+      var overlay = document.getElementById('detail-overlay');
+      overlay.classList.remove('open');
+      setTimeout(function() { overlay.style.display = 'none'; overlay.style.pointerEvents = 'none'; }, 250);
+    });
+    document.getElementById('detail-overlay').addEventListener('click', function(e) {
+      if (e.target === this) { this.classList.remove('open'); setTimeout(function() { var ov = document.getElementById('detail-overlay'); ov.style.display = 'none'; ov.style.pointerEvents = 'none'; }, 250); }
+    });
+
+    // ---- FULLSCREEN IMAGE ----
+    var fsOverlay = document.getElementById('fullscreen-overlay');
+    var fsImg = document.getElementById('fullscreen-img');
+    function openFullscreen(src) { fsImg.src = src; fsOverlay.style.display = 'flex'; }
+    document.getElementById('fullscreen-close-btn').addEventListener('click', function() { fsOverlay.style.display = 'none'; fsImg.src = ''; });
+    fsOverlay.addEventListener('click', function(e) { if (e.target === fsOverlay) { fsOverlay.style.display = 'none'; fsImg.src = ''; } });
+
+    // ---- MOBILE DRAG HANDLE ----
+    var sidebar = document.getElementById('sidebar');
+    var dragHandle = document.getElementById('sidebar-drag-handle');
+    if (dragHandle) {
+      dragHandle.addEventListener('mousedown', function(e) { e.preventDefault(); startDrag(e.clientY); });
+      dragHandle.addEventListener('touchstart', function(e) { e.preventDefault(); startDrag(e.touches[0].clientY); });
+      document.addEventListener('mousemove', function(e) { if (isDragging) dragMove(e.clientY); });
+      document.addEventListener('touchmove', function(e) { if (isDragging) dragMove(e.touches[0].clientY); });
+      document.addEventListener('mouseup', endDrag);
+      document.addEventListener('touchend', endDrag);
+    }
+    var isDragging = false;
+    var startY = 0;
+    var startHeight = 0;
+    function startDrag(y) { isDragging = true; startY = y; startHeight = sidebar.offsetHeight; sidebar.classList.add('dragging'); }
+    function dragMove(y) {
+      var delta = startY - y;
+      var newHeight = startHeight + delta;
+      newHeight = Math.min(Math.max(newHeight, window.innerHeight * 0.12), window.innerHeight * 0.95);
+      sidebar.style.height = newHeight + 'px';
+      if (newHeight > window.innerHeight * 0.5) sidebar.classList.add('mobile-expanded');
+      else sidebar.classList.add('mobile-collapsed');
+      map.invalidateSize();
+    }
+    function endDrag() { if (isDragging) { isDragging = false; sidebar.classList.remove('dragging'); map.invalidateSize(); } }
+
+    // ---- INIT RENDER ----
+    updateSidebar();
+    renderRoutes();
+    renderPois();
+    renderAnnotations();
+    map.on('zoomend', function() { renderPois(); renderAnnotations(); });
+
+    // ---- KEYBOARD SHORTCUTS ----
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        var overlay = document.getElementById('detail-overlay');
+        if (overlay.style.display !== 'none') { overlay.classList.remove('open'); setTimeout(function() { overlay.style.display = 'none'; overlay.style.pointerEvents = 'none'; }, 250); }
+        else if (fsOverlay.style.display !== 'none') { fsOverlay.style.display = 'none'; fsImg.src = ''; }
+      }
+      if (e.key >= '1' && e.key <= '3') selectDay(parseInt(e.key));
+    });
+
+    // ---- TITLE CLICK TO RESET ----
+    document.getElementById('sidebar-title').addEventListener('click', function() { activeDay = null; updateSidebar(); renderRoutes(); staticRouteGroup.clearLayers(); activeRouteGroup.clearLayers(); renderPois(); renderAnnotations(); map.setView([44.38, -68.23], 12); });
+  </script>
+</body>
+</html>
